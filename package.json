@@ -1,6 +1,6 @@
 {
   "name": "@mvegter/scrapedin",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "linkedin scraper updated for 2025+ website",
   "keywords": [
     "linkedin",
@@ -8,6 +8,9 @@
     "crawler"
   ],
   "main": "src/scrapedin.js",
+  "files": [
+    "src"
+  ],
   "scripts": {
     "lint": "standard --fix 'src/*.js'",
     "test": "node --test test/"
@@ -22,14 +25,14 @@
   "author": "Wagner Leonardi <leonardiwagner@gmail.com>",
   "license": "Apache-2.0",
   "dependencies": {
-    "puppeteer": "24.36.0",
-    "winston": "3.7.2"
+    "puppeteer": "25.19.0",
+    "winston": "3.19.0"
   },
   "devDependencies": {
-    "standard": "17.0.0"
+    "standard": "17.1.2"
   },
   "engines": {
-    "node": ">= 16.0.0"
+    "node": ">= 22.12.0"
   },
   "homepage": "https://github.com/linkedtales/scrapedin#readme"
 }
