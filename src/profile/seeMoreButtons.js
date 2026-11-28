@@ -3,8 +3,8 @@ const logger = require('../logger')(__filename)
 const clickAll = async (page) => {
   const clicked = await page.evaluate(() => {
     let count = 0
-    // Only click expandable text buttons (inline expand, not navigation)
-    const expandButtons = document.querySelectorAll('[data-testid="expandable-text-button"]')
+    // Only inline expand buttons inside profile cards: the same button on an activity post navigates to that post
+    const expandButtons = document.querySelectorAll('[id^="profileCards"] [data-testid="expandable-text-button"]')
     expandButtons.forEach(btn => { btn.click(); count++ })
     return count
   })

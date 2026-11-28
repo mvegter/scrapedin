@@ -1,6 +1,6 @@
 {
   "name": "@mvegter/scrapedin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "linkedin scraper updated for 2025+ website",
   "keywords": [
     "linkedin",
@@ -9,7 +9,8 @@
   ],
   "main": "src/scrapedin.js",
   "scripts": {
-    "lint": "standard --fix 'src/*.js'"
+    "lint": "standard --fix 'src/*.js'",
+    "test": "node --test test/"
   },
   "repository": {
     "type": "git",

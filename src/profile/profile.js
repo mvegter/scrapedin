@@ -1,5 +1,5 @@
 const openPage = require('../openPage')
-const scrollToPageBottom = require('./scrollToPageBottom')
+const scrollProfileCardsIntoView = require('./scrollProfileCardsIntoView')
 const seeMoreButtons = require('./seeMoreButtons')
 const contactInfo = require('./contactInfo')
 const cleanProfileData = require('./cleanProfileData')
@@ -9,6 +9,8 @@ const logger = require('../logger')(__filename)
 const extractProfileData = async (page) => {
   return page.evaluate(() => {
     const txt = (el) => el ? (el.textContent || '').trim() : ''
+    // innerText keeps the <br> paragraph breaks LinkedIn uses in descriptions
+    const multiline = (el) => el ? (el.innerText || '').trim() : ''
 
     const findSection = (headingText) => {
       const sections = document.querySelectorAll('section')
@@ -28,17 +30,11 @@ const extractProfileData = async (page) => {
       return [...content.querySelectorAll(':scope > div')].filter(d => d.querySelector('p'))
     }
 
-    // Profile top card
-    const sections = document.querySelectorAll('section')
-    let topSection = null
-    for (const s of sections) {
-      const h2 = s.querySelector('h2')
-      if (h2 && ['0 notifications', 'Suggested for you', 'Analytics', 'Activity'].includes(h2.textContent.trim())) continue
-      if (s.textContent.trim().length > 200) { topSection = s; break }
-    }
-
     const nameH1 = document.querySelector('h1')
     const profileName = nameH1 ? txt(nameH1) : document.title.replace(' | LinkedIn', '').trim()
+
+    // Profile top card
+    const topSection = [...document.querySelectorAll('section')].find(s => txt(s.querySelector('h2')) === profileName)
     let headline = ''
     let location = ''
     if (topSection) {
@@ -92,28 +88,26 @@ const extractProfileData = async (page) => {
               link: companyUrl,
               url: companyUrl,
               location: '',
-              description: descEl ? txt(descEl) : '',
+              description: multiline(descEl),
               date: dateRange,
               date1: dateParts[0] ? dateParts[0].trim() : '',
               date2: dateParts[1] ? dateParts[1].trim() : ''
             })
           })
         } else {
+          // Single-role entry lines before the description: title, "company · employment type", "dates · duration",
+          // a "Present" badge on current roles, optional location. The skills line follows the description.
           const descEl = group.querySelector('[data-testid="expandable-text-box"]')
-          let dateStr = ''
-          for (let i = 1; i < allP.length; i++) {
-            const t = txt(allP[i])
-            if (t.includes('\u00B7') || /\d{4}/.test(t.split(' ')[0])) { dateStr = t; break }
-          }
-          const dateRange = dateStr.split('\u00B7')[0].trim()
+          const headerPs = allP.filter(p => !descEl || p.compareDocumentPosition(descEl) & window.Node.DOCUMENT_POSITION_FOLLOWING)
+          const dateRange = txt(headerPs[2]).split('\u00B7')[0].trim()
           const dateParts = dateRange.split(' - ')
           positions.push({
-            title: txt(allP[3]) || txt(allP[1]),
-            companyName,
+            title: txt(headerPs[0]),
+            companyName: txt(headerPs[1]).split('\u00B7')[0].trim(),
             link: companyUrl,
             url: companyUrl,
-            location: txt(allP[2]) || '',
-            description: descEl ? txt(descEl) : '',
+            location: txt(headerPs.slice(3).find(p => txt(p) !== dateParts[1])),
+            description: multiline(descEl),
             date: dateRange,
             date1: dateParts[0] ? dateParts[0].trim() : '',
             date2: dateParts[1] ? dateParts[1].trim() : ''
@@ -179,12 +173,13 @@ const extractProfileData = async (page) => {
     projDivs.forEach(div => {
       const ps = [...div.querySelectorAll('p')].filter(p => txt(p).length > 0)
       if (ps.length === 0) return
-      const descEl = div.querySelector('[data-testid="expandable-text-box"]')
+      // The project name is wrapped in an expandable text box too
+      const descEl = [...div.querySelectorAll('[data-testid="expandable-text-box"]')].find(box => !box.contains(ps[0]) && !ps[0].contains(box))
       const link = div.querySelector('a[href*="http"]')
       projects.push({
         name: txt(ps[0]),
         date: txt(ps[1]) || '',
-        description: descEl ? txt(descEl) : '',
+        description: multiline(descEl),
         link: link ? link.getAttribute('href') : ''
       })
     })
@@ -216,7 +211,7 @@ const extractProfileData = async (page) => {
   })
 }
 
-module.exports = async (browser, cookies, url, waitTimeToScrapMs = 500, hasToGetContactInfo = false, puppeteerAuthenticate = undefined) => {
+const scrapeProfile = async (browser, cookies, url, waitTimeToScrapMs = 500, hasToGetContactInfo = false, puppeteerAuthenticate = undefined) => {
   logger.info(`starting scraping url: ${url}`)
 
   const page = await openPage({ browser, cookies, url, puppeteerAuthenticate })
@@ -248,13 +243,13 @@ module.exports = async (browser, cookies, url, waitTimeToScrapMs = 500, hasToGet
     })
 
   logger.info('scrolling page to the bottom')
-  await scrollToPageBottom(page)
+  await scrollProfileCardsIntoView(page)
 
   // Wait for lazy-loaded sections to render after scrolling
   await new Promise((resolve) => { setTimeout(resolve, 2000) })
 
   // Scroll again in case new content was loaded
-  await scrollToPageBottom(page)
+  await scrollProfileCardsIntoView(page)
   await new Promise((resolve) => { setTimeout(resolve, 1000) })
 
   await seeMoreButtons.clickAll(page)
@@ -274,3 +269,6 @@ module.exports = async (browser, cookies, url, waitTimeToScrapMs = 500, hasToGet
   const cleanedProfile = cleanProfileData(rawProfile)
   return cleanedProfile
 }
+
+module.exports = scrapeProfile
+module.exports.extractProfileData = extractProfileData
